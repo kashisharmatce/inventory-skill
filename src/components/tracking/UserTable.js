@@ -14,6 +14,8 @@ import { formatDate, toDateInput } from "@/lib/format";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ComponentSelect from "./ComponentSelect";
+import TypeFields from "./TypeFields";
+import { detailLines, typeLabel } from "./trackTypes";
 
 const statusClass = (status) =>
   ({
@@ -45,10 +47,15 @@ export default function UserTable({ users = [], products = [], loading, onChange
   const handleEdit = (user) =>
     setEditing({
       id: user.id,
+      trackType: user.trackType,
       name: user.name,
       email: user.email,
       mobile: user.mobile,
       branch: user.branch,
+      designation: user.designation,
+      department: user.department,
+      company: user.company,
+      purpose: user.purpose,
       status: user.status,
       origStatus: user.status,
       components: user.components.map((c) => ({
@@ -102,7 +109,7 @@ export default function UserTable({ users = [], products = [], loading, onChange
   const performSave = async () => {
     setSaving(true);
     try {
-      const { id, origStatus, components, ...rest } = editing;
+      const { id, origStatus, trackType, components, ...rest } = editing;
       const body = {
         ...rest,
         components: components.map((c) => ({ id: c.id, productId: c.productId, quantity: c.quantity, issueAt: c.issueAt, returnDate: c.returnDate })),
@@ -249,7 +256,8 @@ export default function UserTable({ users = [], products = [], loading, onChange
   };
   const ct = confirmText();
 
-  const COLS = 11;
+  const COLS = 10;
+  // student: email / mobile columns hold the values; the others show "-"
 
   return (
     <>
@@ -258,9 +266,9 @@ export default function UserTable({ users = [], products = [], loading, onChange
           <tr>
             <th><PiList size={20} /></th>
             <th>Name <TiArrowUnsorted /></th>
-            <th>Email <TiArrowUnsorted /></th>
+            <th>Type <TiArrowUnsorted /></th>
             <th>Mobile <TiArrowUnsorted /></th>
-            <th>Branch <TiArrowUnsorted /></th>
+            <th>Details</th>
             <th>Component Name <TiArrowUnsorted /></th>
             <th>Quantity <TiArrowUnsorted /></th>
             <th>Returned</th>
@@ -280,9 +288,9 @@ export default function UserTable({ users = [], products = [], loading, onChange
             <tr key={user.id}>
               <td>{index + 1}</td>
               <td>{user.name}</td>
-              <td>{user.email || "-"}</td>
-              <td>{user.mobile}</td>
-              <td>{user.branch || "-"}</td>
+              <td><span className={`type-badge type-${user.trackType}`}>{typeLabel(user.trackType)}</span></td>
+              <td>{user.mobile || "-"}</td>
+              <td>{detailLines(user).map(([k, v]) => <div key={k}>{v}</div>)}</td>
               <td>{user.components.map((c) => <div key={c.id}>{c.productName || "N/A"}</div>)}</td>
               <td>{user.components.map((c) => <div key={c.id}>{c.quantity || "N/A"}</div>)}</td>
               <td>{user.components.map((c) => <div key={c.id}>{returnedText(c)}</div>)}</td>
@@ -374,10 +382,11 @@ export default function UserTable({ users = [], products = [], loading, onChange
         </Modal.Header>
         <Modal.Body>
           <Form onSubmit={(e) => e.preventDefault()}>
-            <Field id="editName" label="Name" type="text" name="name" value={editing?.name ?? ""} onChange={handleChange} />
-            <Field id="editEmail" label="Email (optional)" type="text" name="email" placeholder="No email" value={editing?.email ?? ""} onChange={handleChange} />
-            <Field id="editMobile" label="Mobile" type="text" name="mobile" value={editing?.mobile ?? ""} onChange={handleChange} />
-            <Field id="editBranch" label="Branch" type="text" name="branch" value={editing?.branch ?? ""} onChange={handleChange} />
+            <Form.Group className="mb-2" controlId="editTrackType">
+              <Form.Label>User Type</Form.Label>
+              <Form.Control type="text" value={editing ? typeLabel(editing.trackType) : ""} disabled readOnly />
+            </Form.Group>
+            {editing && <TypeFields type={editing.trackType} values={editing} onChange={handleChange} prefix="edit" />}
 
             {editing?.components.map((comp, idx) => (
               <div key={comp.id}>
@@ -439,10 +448,17 @@ export default function UserTable({ users = [], products = [], loading, onChange
         <Modal.Body>
           {viewing && (
             <div>
+              <p><strong>User Type:</strong> {typeLabel(viewing.trackType)}</p>
               <p><strong>Name:</strong> {viewing.name}</p>
-              <p><strong>Email:</strong> {viewing.email || "-"}</p>
-              <p><strong>Mobile:</strong> {viewing.mobile}</p>
-              <p><strong>Branch:</strong> {viewing.branch || "-"}</p>
+              {viewing.trackType === "student" && (
+                <>
+                  <p><strong>Email:</strong> {viewing.email || "-"}</p>
+                  <p><strong>Mobile:</strong> {viewing.mobile || "-"}</p>
+                </>
+              )}
+              {detailLines(viewing).map(([k, v]) => (
+                <p key={k}><strong>{k}:</strong> {v}</p>
+              ))}
               {viewing.components.map((c) => (
                 <div key={c.id}>
                   <p><strong>Component Name:</strong> {c.productName || "N/A"}</p>

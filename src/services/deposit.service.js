@@ -85,7 +85,7 @@ export async function listStudentsWithoutPayment(supabase) {
   const [users, products] = await Promise.all([listUsers(supabase), listProducts(supabase)]);
   const prices = priceMap(products);
   return users
-    .filter((u) => !taken.has(u.id))
+    .filter((u) => u.trackType === "student" && !taken.has(u.id)) // only students pay a deposit
     .map((u) => ({ userId: u.id, ...studentDetails(u, prices) }));
 }
 

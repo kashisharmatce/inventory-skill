@@ -135,7 +135,7 @@ export async function getReport(supabase, params = {}) {
     saved: isQuarter && closed, // finished quarters are kept as saved copies
     savedAt,
     generatedAt: new Date().toISOString(),
-    rows: (data || []).map(toRow),
+    rows: (data || []).map(toRow), // every component is always listed, whatever the period
   };
 }
 

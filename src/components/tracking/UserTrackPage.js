@@ -13,8 +13,13 @@ import { LuBoxes, LuClock, LuTrendingUp, LuUsers } from "react-icons/lu";
 import { mostIssuedItem } from "@/lib/stats";
 import ComponentRows, { EMPTY_COMPONENT, validateComponents } from "./ComponentRows";
 import UserTable from "./UserTable";
+import TypeFields from "./TypeFields";
+import { TRACK_TYPES, typeLabel } from "./trackTypes";
 
-const EMPTY_USER = { name: "", email: "", mobile: "", branch: "", status: "active" };
+const EMPTY_USER = {
+  trackType: "student", name: "", email: "", mobile: "", branch: "",
+  designation: "", department: "", company: "", purpose: "", status: "active",
+};
 
 export default function UserTrackPage() {
   const [users, setUsers] = useState([]);
@@ -29,6 +34,7 @@ export default function UserTrackPage() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [filterType, setFilterType] = useState("");
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -76,9 +82,10 @@ export default function UserTrackPage() {
       users.filter(
         (user) =>
           user.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
-          (filterStatus ? user.status === filterStatus : true)
+          (filterStatus ? user.status === filterStatus : true) &&
+          (filterType ? user.trackType === filterType : true)
       ),
-    [users, searchTerm, filterStatus]
+    [users, searchTerm, filterStatus, filterType]
   );
 
   const handleChange = (e) => {
@@ -129,14 +136,15 @@ export default function UserTrackPage() {
         </Modal.Header>
         <Modal.Body>
           <Form>
-            <Field id="formName" label="Name" type="text" name="name" placeholder="Enter User Name"
-              value={form.name} onChange={handleChange} required />
-            <Field id="formEmail" label="Email (optional)" type="text" name="email" placeholder="Enter email (optional)"
-              value={form.email} onChange={handleChange} />
-            <Field id="formMobile" label="Contact" type="text" name="mobile" placeholder="Enter mobile number"
-              value={form.mobile} onChange={handleChange} required />
-            <Field id="formBranch" label="Branch" type="text" name="branch" placeholder="Enter branch (text or number)"
-              value={form.branch} onChange={handleChange} required />
+            <Form.Group className="mb-2" controlId="formTrackType">
+              <Form.Label>User Type</Form.Label>
+              <Form.Control as="select" name="trackType" value={form.trackType} onChange={handleChange}>
+                {TRACK_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>{t.label}</option>
+                ))}
+              </Form.Control>
+            </Form.Group>
+            <TypeFields type={form.trackType} values={form} onChange={handleChange} prefix="form" />
 
             {components.length === 0 && (
               <Button className="save" onClick={() => setComponents([{ ...EMPTY_COMPONENT }])}>
@@ -187,7 +195,15 @@ export default function UserTrackPage() {
               </InputGroup.Text>
             </InputGroup>
           </Col>
-          <Col xs={8} md={4}>
+          <Col xs={6} md={2} className="mb-2 mb-md-0">
+            <Form.Control as="select" aria-label="Filter by user type" value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+              <option value="">Filter by user type</option>
+              {TRACK_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </Form.Control>
+          </Col>
+          <Col xs={6} md={3} className="mb-2 mb-md-0">
             <Form.Control as="select" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
               <option value="">Filter by status</option>
               <option value="active">Active</option>
@@ -196,7 +212,7 @@ export default function UserTrackPage() {
               <option value="returned">Returned</option>
             </Form.Control>
           </Col>
-          <Col xs={4} className="d-flex justify-content-end">
+          <Col xs={12} md={3} className="d-flex justify-content-end">
             <Button onClick={openModal} className="button-add-product">
               <BiSolidMessageSquareAdd size={20} /> Add
             </Button>
@@ -220,7 +236,7 @@ export default function UserTrackPage() {
         show={confirmAdd}
         busy={saving}
         title="Add user?"
-        message={`Do you want to add "${form.name}"?`}
+        message={`Do you want to add the ${typeLabel(form.trackType).toLowerCase()} "${form.name}"?`}
         confirmLabel="Yes, add"
         busyLabel="Saving..."
         onConfirm={async () => {

@@ -9,6 +9,9 @@ import {
   USER_STATUSES,
 } from "@/lib/validations";
 
+export const TRACK_TYPES = ["student", "facilitator", "outsider"];
+export const DEPARTMENTS = ["Robotics", "IoT and Embedded", "Software"];
+
 const SELECT = "*, user_components(*)";
 
 const toUser = (r) => {
@@ -35,8 +38,13 @@ const toUser = (r) => {
     id: r.id,
     name: r.name,
     email: r.email || "",
-    mobile: r.mobile,
+    mobile: r.mobile || "",
+    trackType: r.track_type || "student",
     branch: r.branch || "",
+    designation: r.designation || "",
+    department: r.department || "",
+    company: r.company || "",
+    purpose: r.purpose || "",
     status: r.status,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -77,6 +85,32 @@ function normalizeEditedComponents(components) {
       return_date: isBlank(c.returnDate) ? null : c.returnDate,
     };
   });
+}
+
+/** Checks the fields that belong to the track type and returns them cleaned (the others are null). */
+function validateTypeFields(trackType, body) {
+  const text = (v, label, max = 150) => {
+    if (isBlank(v)) throw new ApiError(400, `${label} is required`);
+    if (String(v).trim().length > max) throw new ApiError(400, `${label} must be ${max} characters or fewer`);
+    return String(v).trim();
+  };
+  const out = { email: null, mobile: null, branch: null, designation: null, department: null, company: null, purpose: null };
+  if (trackType === "student") {
+    if (!isBlank(body.email) && !isValidEmail(String(body.email).trim())) throw new ApiError(400, "Invalid Email"); // optional
+    if (isBlank(body.mobile)) throw new ApiError(400, "mobile is required");
+    if (!isValidMobile(body.mobile)) throw new ApiError(400, "Enter the valid mobile");
+    out.email = isBlank(body.email) ? null : String(body.email).trim().toLowerCase();
+    out.mobile = String(body.mobile).trim();
+    out.branch = text(body.branch, "Branch", 100);
+  } else if (trackType === "facilitator") {
+    out.designation = text(body.designation, "Designation");
+    if (!DEPARTMENTS.includes(body.department)) throw new ApiError(400, "Choose the department: Robotics, IoT and Embedded or Software");
+    out.department = body.department;
+  } else {
+    out.company = text(body.company, "Company");
+    out.purpose = text(body.purpose, "Purpose", 300);
+  }
+  return out;
 }
 
 /** Maps errors raised by the SQL functions ('CODE:detail') and unique violations to API errors. */
@@ -150,27 +184,20 @@ export async function getUserById(supabase, id) {
  * `create_tracked_user`); every issued component is also written to the stock ledger.
  */
 export async function createUser(supabase, body) {
-  const { name, email, mobile, branch, components } = body;
+  const { name, components } = body;
   const status = body.status;
+  const trackType = body.trackType || "student";
+  if (!TRACK_TYPES.includes(trackType)) throw new ApiError(400, "Choose Student, Facilitator or Outsider");
 
-  if (isBlank(name)) throw new ApiError(400, "user name is required");
-  if (!isBlank(email) && !isValidEmail(String(email).trim())) throw new ApiError(400, "Invalid Email"); // the email is optional
-  if (isBlank(mobile)) throw new ApiError(400, "mobile is required");
-  if (!isValidMobile(mobile)) throw new ApiError(400, "Enter the valid mobile");
-  if (isBlank(branch)) throw new ApiError(400, "Branch is required");
-  if (String(branch).trim().length > 100) throw new ApiError(400, "Branch must be 100 characters or fewer");
+  if (isBlank(name)) throw new ApiError(400, "name is required");
+  const typeFields = validateTypeFields(trackType, body);
   if (!Array.isArray(components) || components.length === 0)
     throw new ApiError(400, "Component details are required and cannot be empty");
   if (!isValidStatus(status))
     throw new ApiError(400, `Status must be one of ${USER_STATUSES.map((s) => `'${s}'`).join(", ")}`);
   if (status === "returned") throw new ApiError(400, "A new user cannot be created as returned");
 
-  const cleaned = {
-    name: String(name).trim(),
-    email: isBlank(email) ? null : String(email).trim().toLowerCase(),
-    mobile: String(mobile).trim(),
-    branch: String(branch).trim(),
-  };
+  const cleaned = { name: String(name).trim(), ...typeFields };
   const normalized = normalizeComponents(components);
 
   // Only an email that was given must be unique; the same mobile number may be used for several users.
@@ -183,6 +210,11 @@ export async function createUser(supabase, body) {
     p_branch: cleaned.branch,
     p_status: status,
     p_components: normalized,
+    p_track_type: trackType,
+    p_designation: cleaned.designation,
+    p_department: cleaned.department,
+    p_company: cleaned.company,
+    p_purpose: cleaned.purpose,
   });
   if (error) throw mapDbError(error);
 
@@ -202,11 +234,20 @@ async function assertExists(supabase, id) {
 
 export async function updateUser(supabase, id, body) {
   await assertExists(supabase, id);
+  const current = await getUserById(supabase, id);
+  const trackType = current.trackType; // the type of a person is fixed once added
 
-  if (body.name !== undefined && isBlank(body.name)) throw new ApiError(400, "user name is required");
-  if (body.email !== undefined && !isBlank(body.email) && !isValidEmail(String(body.email).trim())) throw new ApiError(400, "Invalid Email");
-  if (body.mobile !== undefined && !isValidMobile(body.mobile)) throw new ApiError(400, "Enter the valid mobile");
-  if (body.branch !== undefined && isBlank(body.branch)) throw new ApiError(400, "Branch is required");
+  if (body.name !== undefined && isBlank(body.name)) throw new ApiError(400, "name is required");
+  // validate the fields of this type (a field that was not sent keeps its current value)
+  validateTypeFields(trackType, {
+    email: body.email ?? current.email,
+    mobile: body.mobile ?? current.mobile,
+    branch: body.branch ?? current.branch,
+    designation: body.designation ?? current.designation,
+    department: body.department ?? current.department,
+    company: body.company ?? current.company,
+    purpose: body.purpose ?? current.purpose,
+  });
   if (body.status !== undefined && !isValidStatus(body.status))
     throw new ApiError(400, `Status must be one of ${USER_STATUSES.map((s) => `'${s}'`).join(", ")}`);
   if (body.components !== undefined && (!Array.isArray(body.components) || body.components.length === 0))
@@ -219,6 +260,19 @@ export async function updateUser(supabase, id, body) {
     mobile: body.mobile === undefined ? null : String(body.mobile).trim(),
     branch: body.branch === undefined ? null : String(body.branch).trim(),
   };
+  const only = (key) => (trackType !== "student" && ["email", "mobile", "branch"].includes(key) ? null : undefined);
+  const textOrNull = (v) => (v === undefined ? null : String(v).trim());
+  const extra = {
+    designation: trackType === "facilitator" ? textOrNull(body.designation) : null,
+    department: trackType === "facilitator" ? textOrNull(body.department) : null,
+    company: trackType === "outsider" ? textOrNull(body.company) : null,
+    purpose: trackType === "outsider" ? textOrNull(body.purpose) : null,
+  };
+  if (only("email") === null) {
+    fields.email = null;
+    fields.mobile = null;
+    fields.branch = null;
+  }
   await assertUnique(supabase, { email: fields.email }, id);
 
   const { error } = await supabase.rpc("update_tracked_user", {
@@ -229,6 +283,10 @@ export async function updateUser(supabase, id, body) {
     p_branch: fields.branch,
     p_status: body.status ?? null,
     p_components: body.components === undefined ? null : normalizeEditedComponents(body.components),
+    p_designation: extra.designation,
+    p_department: extra.department,
+    p_company: extra.company,
+    p_purpose: extra.purpose,
   });
   if (error) throw mapDbError(error);
 

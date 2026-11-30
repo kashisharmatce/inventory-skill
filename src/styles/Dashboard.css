@@ -1512,3 +1512,8 @@ button.confirm-danger:hover {
   padding-top: 0;
   padding-bottom: 0;
 }
+
+/* ---------- track type badge (Tracking page) ---------- */
+.type-badge{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#e8eefc;color:#2b4a9a;white-space:nowrap}
+.type-badge.type-facilitator{background:#e6f6ee;color:#1b7a4b}
+.type-badge.type-outsider{background:#fdf0e1;color:#a65d0a}

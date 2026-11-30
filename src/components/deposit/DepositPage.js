@@ -283,14 +283,14 @@ export default function DepositPage() {
               </InputGroup.Text>
             </InputGroup>
           </Col>
-          <Col xs={8} md={4} lg={3}>
-            <Form.Select aria-label="Filter by refund" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <Col xs={8} md={4}>
+            <Form.Control as="select" aria-label="Filter by refund" value={filter} onChange={(e) => setFilter(e.target.value)}>
               <option value="all">All deposits</option>
               <option value="held">Held (not refunded)</option>
               <option value="refunded">Refunded</option>
-            </Form.Select>
+            </Form.Control>
           </Col>
-          <Col xs={4} md={3} lg={5} className="d-flex justify-content-end">
+          <Col xs={4} className="d-flex justify-content-end">
             <Button onClick={openAdd} className="button-add-product">
               <BiSolidMessageSquareAdd size={20} /> Add
             </Button>
