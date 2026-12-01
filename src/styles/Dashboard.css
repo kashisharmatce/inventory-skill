@@ -1517,3 +1517,12 @@ button.confirm-danger:hover {
 .type-badge{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:.75rem;font-weight:600;background:#e8eefc;color:#2b4a9a;white-space:nowrap}
 .type-badge.type-facilitator{background:#e6f6ee;color:#1b7a4b}
 .type-badge.type-outsider{background:#fdf0e1;color:#a65d0a}
+
+/* ---------- Invoice page ---------- */
+.invoice-bill{display:inline-flex;align-items:center;gap:.35rem;border:0;background:#f1ecf7;color:#6a2c91;font-weight:600;font-size:.8rem;padding:.2rem .6rem;border-radius:999px;cursor:pointer}
+.invoice-bill:hover{background:#e4d9f1}
+.invoice-preview{margin-top:1rem;border:1px solid #e3e3ea;border-radius:8px;background:#fafafc;min-height:240px;max-height:65vh;overflow:auto;display:flex;justify-content:center}
+.invoice-preview iframe{width:100%;height:60vh;border:0}
+.invoice-preview img{max-width:100%;height:auto;object-fit:contain;align-self:flex-start}
+.modal-footer a.btn.save{display:inline-flex;align-items:center;gap:.4rem;text-decoration:none}
+.admin-table a.btn.button-add-product1{display:inline-flex;align-items:center;justify-content:center}

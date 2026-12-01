@@ -38,8 +38,8 @@ export function api(path, { method = "GET", body } = {}) {
 }
 
 /** Uploads FormData (multipart); the browser sets the Content-Type boundary itself. */
-export function apiUpload(path, formData) {
-  return request(path, { method: "POST", body: formData });
+export function apiUpload(path, formData, method = "POST") {
+  return request(path, { method, body: formData });
 }
 
 /**
