@@ -26,6 +26,8 @@ import { downloadXlsx } from "@/lib/xlsx";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SummaryCards from "@/components/ui/SummaryCards";
+import DraftBar from "@/components/ui/DraftBar";
+import { clearDraft, readDraft, useDraftSaver } from "@/lib/draft";
 
 const NOW = new Date();
 const CURRENT_YEAR = NOW.getFullYear();
@@ -67,6 +69,8 @@ const fmtDate = (iso) => {
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "");
 const n0 = (v) => Number(v).toLocaleString("en-IN");
 
+const ADJ_DRAFT_KEY = "audit-adjustment";
+
 const DEFAULT_SORT = { key: "productName", dir: "asc" };
 
 export default function AuditPage() {
@@ -96,6 +100,8 @@ export default function AuditPage() {
   const [adjErrors, setAdjErrors] = useState({});
   const [confirmAdj, setConfirmAdj] = useState(false);
   const [adjSaving, setAdjSaving] = useState(false);
+  const adjEmptyJson = JSON.stringify({ ...EMPTY_ADJUSTMENT, date: todayInput() });
+  useDraftSaver(ADJ_DRAFT_KEY, adjForm, showAdjust, adjEmptyJson);
 
   // ---- load the report (calculated by the database from every purchase, issue, return and scrap) ----
   const fetchReport = useCallback(
@@ -244,7 +250,9 @@ export default function AuditPage() {
 
   // ---- manual stock adjustment (Add) ----
   const openAdjust = async () => {
-    setAdjForm({ ...EMPTY_ADJUSTMENT, date: todayInput() });
+    const draft = readDraft(ADJ_DRAFT_KEY);
+    setAdjForm(draft ? { ...EMPTY_ADJUSTMENT, ...draft } : { ...EMPTY_ADJUSTMENT, date: todayInput() });
+    if (draft) toast.info("Your unsaved draft was restored");
     setAdjErrors({});
     setShowAdjust(true);
     try {
@@ -300,6 +308,7 @@ export default function AuditPage() {
           : `${adjForm.quantity} of "${name}" written off (recorded as scrap)`
       );
       setConfirmAdj(false);
+      clearDraft(ADJ_DRAFT_KEY);
       setShowAdjust(false);
       await fetchReport({ quiet: true });
     } catch (error) {
@@ -339,11 +348,12 @@ export default function AuditPage() {
   return (
     <>
       {/* Add: manual stock adjustment */}
-      <Modal show={showAdjust} onHide={() => !adjSaving && setShowAdjust(false)}>
+      <Modal show={showAdjust} onHide={() => !adjSaving && setShowAdjust(false)} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>Add Stock Adjustment</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          <DraftBar show={JSON.stringify(adjForm) !== adjEmptyJson} onClear={() => setAdjForm({ ...EMPTY_ADJUSTMENT, date: todayInput() })} />
           <Form noValidate onSubmit={(e) => e.preventDefault()}>
             <Field id="adjProduct" label="Component" error={adjErrors.productId}>
               <Form.Select name="productId" value={adjForm.productId} onChange={handleAdjChange} isInvalid={!!adjErrors.productId}>

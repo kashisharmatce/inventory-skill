@@ -14,6 +14,9 @@ import { formatDate } from "@/lib/format";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SummaryCards from "@/components/ui/SummaryCards";
+import { clearDraft, readDraft, useDraftSaver } from "@/lib/draft";
+import DraftBar from "@/components/ui/DraftBar";
+
 
 const rupees = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const MODE_LABEL = { cash: "Cash", pay: "Pay" };
@@ -28,6 +31,9 @@ function validate(form, { needStudent }) {
   if (form.note.length > 200) errors.note = "Maximum 200 characters";
   return errors;
 }
+
+const DRAFT_KEY = "deposit-add";
+const EMPTY_JSON = JSON.stringify(EMPTY_FORM);
 
 export default function DepositPage() {
   const [payments, setPayments] = useState([]);
@@ -46,6 +52,7 @@ export default function DepositPage() {
   // Permission popup: { type: "save" } | { type: "refund", payment } | { type: "unrefund", payment } | { type: "delete", payment }
   const [confirm, setConfirm] = useState(null);
   const [working, setWorking] = useState(false);
+  useDraftSaver(DRAFT_KEY, form, showForm && !editing, EMPTY_JSON);
 
   const load = useCallback(async () => {
     try {
@@ -101,9 +108,11 @@ export default function DepositPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
+    const draft = readDraft(DRAFT_KEY);
+    setForm(draft ? { ...EMPTY_FORM, ...draft } : EMPTY_FORM);
     setErrors({});
     setShowForm(true);
+    if (draft) toast.info("Your unsaved draft was restored");
   };
 
   const openEdit = (p) => {
@@ -139,6 +148,7 @@ export default function DepositPage() {
       await api("/payment", { method: "POST", body: { userId: form.userId, ...body() } });
       toast.success(`Deposit of "${selectedStudent?.studentName ?? "student"}" recorded successfully`);
     }
+    if (!editing) clearDraft(DRAFT_KEY);
     setShowForm(false);
   };
 
@@ -184,11 +194,12 @@ export default function DepositPage() {
   return (
     <>
       {/* Add / edit a deposit */}
-      <Modal show={showForm} onHide={() => !working && setShowForm(false)}>
+      <Modal show={showForm} onHide={() => !working && setShowForm(false)} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>{editing ? "Update Deposit" : "Add Deposit"}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          {!editing && <DraftBar show={JSON.stringify(form) !== EMPTY_JSON} onClear={() => setForm(EMPTY_FORM)} />}
           <Form noValidate onSubmit={(e) => e.preventDefault()}>
             {editing ? (
               <Field id="payStudentName" label="Student" type="text" readOnly disabled value={editing.studentName} />
@@ -354,10 +365,8 @@ export default function DepositPage() {
                                 onChange={() => setConfirm({ type: p.refunded ? "unrefund" : "refund", payment: p })}
                                 aria-label={p.refunded ? `Undo refund for ${p.studentName}` : `Mark ${p.studentName} as refunded`}
                               />
-                              {p.refunded ? (
+                              {p.refunded && (
                                 <span className="pay-badge pay-badge--done">Refunded{p.refundedOn ? ` ${formatDate(p.refundedOn)}` : ""}</span>
-                              ) : (
-                                <span className="pay-badge pay-badge--held">Held</span>
                               )}
                             </label>
                           </td>

@@ -205,7 +205,7 @@ export default function ProductTable({ products, loading, onChanged }) {
       </Table>
 
       {/* Edit modal */}
-      <Modal show={!!editing} onHide={() => !saving && closeEdit()}>
+      <Modal show={!!editing} onHide={() => !saving && closeEdit()} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>Update Inventory Details</Modal.Title>
         </Modal.Header>

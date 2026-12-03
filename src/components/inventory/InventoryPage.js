@@ -7,6 +7,9 @@ import { CiSearch } from "react-icons/ci";
 import { BiSolidMessageSquareAdd } from "react-icons/bi";
 import { api, uploadProductFiles } from "@/lib/api";
 import { isLowStock, isOutOfStock } from "@/lib/stock";
+import { clearDraft, readDraft, useDraftSaver } from "@/lib/draft";
+import DraftBar from "@/components/ui/DraftBar";
+
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import AttachmentPicker from "@/components/ui/AttachmentPicker";
@@ -23,6 +26,9 @@ const EMPTY_PRODUCT = {
   minimumStockLevel: "",
 };
 
+const DRAFT_KEY = "inventory-add";
+const EMPTY_JSON = JSON.stringify(EMPTY_PRODUCT);
+
 export default function InventoryPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +39,7 @@ export default function InventoryPage() {
   const [newFiles, setNewFiles] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filter, setFilter] = useState("");
+  useDraftSaver(DRAFT_KEY, form, showModal, EMPTY_JSON);
 
   const fetchProducts = useCallback(async () => {
     try {
@@ -55,9 +62,11 @@ export default function InventoryPage() {
   };
 
   const openModal = () => {
-    setForm(EMPTY_PRODUCT);
+    const draft = readDraft(DRAFT_KEY);
+    setForm(draft ? { ...EMPTY_PRODUCT, ...draft } : EMPTY_PRODUCT);
     setNewFiles([]);
     setShowModal(true);
+    if (draft) toast.info("Your unsaved draft was restored");
   };
 
   const handleAddProduct = async () => {
@@ -65,6 +74,7 @@ export default function InventoryPage() {
     try {
       const res = await api("/storage", { method: "POST", body: form });
       toast.success(`"${form.productName}" added successfully`);
+      clearDraft(DRAFT_KEY);
       setShowModal(false);
       if (newFiles.length > 0) {
         // The product is saved first, then each file is uploaded to it.
@@ -99,11 +109,12 @@ export default function InventoryPage() {
 
   return (
     <>
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
+      <Modal show={showModal} onHide={() => setShowModal(false)} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>Add Inventory Details</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          <DraftBar show={JSON.stringify(form) !== EMPTY_JSON} onClear={() => { setForm(EMPTY_PRODUCT); setNewFiles([]); }} />
           <Form>
             <Field id="formProductName" label="Product Name" type="text" name="productName"
               placeholder="Enter product name" value={form.productName} onChange={handleChange} required />

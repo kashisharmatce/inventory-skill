@@ -14,12 +14,18 @@ import { mostIssuedItem } from "@/lib/stats";
 import ComponentRows, { EMPTY_COMPONENT, validateComponents } from "./ComponentRows";
 import UserTable from "./UserTable";
 import TypeFields from "./TypeFields";
+import { clearDraft, readDraft, useDraftSaver } from "@/lib/draft";
+import DraftBar from "@/components/ui/DraftBar";
+
 import { TRACK_TYPES, typeLabel } from "./trackTypes";
 
 const EMPTY_USER = {
   trackType: "student", name: "", email: "", mobile: "", branch: "",
   designation: "", department: "", company: "", purpose: "", status: "active",
 };
+
+const DRAFT_KEY = "tracking-add";
+const EMPTY_JSON = JSON.stringify({ form: EMPTY_USER, components: [] });
 
 export default function UserTrackPage() {
   const [users, setUsers] = useState([]);
@@ -35,6 +41,7 @@ export default function UserTrackPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterType, setFilterType] = useState("");
+  useDraftSaver(DRAFT_KEY, { form, components }, showModal, EMPTY_JSON);
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -94,9 +101,11 @@ export default function UserTrackPage() {
   };
 
   const openModal = () => {
-    setForm(EMPTY_USER);
-    setComponents([]);
+    const draft = readDraft(DRAFT_KEY);
+    setForm(draft?.form ? { ...EMPTY_USER, ...draft.form } : EMPTY_USER);
+    setComponents(Array.isArray(draft?.components) ? draft.components : []);
     setShowModal(true);
+    if (draft) toast.info("Your unsaved draft was restored");
     fetchProducts(); // always start from the latest stock (others may have issued items meanwhile)
   };
 
@@ -119,6 +128,7 @@ export default function UserTrackPage() {
       // The server creates the user and deducts stock in one transaction.
       await api("/user", { method: "POST", body: { ...form, components } });
       toast.success(`"${form.name}" added and stock updated`);
+      clearDraft(DRAFT_KEY);
       setShowModal(false);
       await Promise.all([fetchUsers(), fetchProducts()]);
     } catch (error) {
@@ -130,11 +140,12 @@ export default function UserTrackPage() {
 
   return (
     <>
-      <Modal show={showModal} onHide={() => setShowModal(false)}>
+      <Modal show={showModal} onHide={() => setShowModal(false)} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>Fill User Details</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          <DraftBar show={JSON.stringify({ form, components }) !== EMPTY_JSON} onClear={() => { setForm(EMPTY_USER); setComponents([]); }} />
           <Form>
             <Form.Group className="mb-2" controlId="formTrackType">
               <Form.Label>User Type</Form.Label>

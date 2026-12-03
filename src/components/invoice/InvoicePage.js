@@ -14,6 +14,9 @@ import { formatDate } from "@/lib/format";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import SummaryCards from "@/components/ui/SummaryCards";
+import { clearDraft, readDraft, useDraftSaver } from "@/lib/draft";
+import DraftBar from "@/components/ui/DraftBar";
+
 
 const DEPARTMENTS = ["Robotics", "IoT and Embedded", "Software"];
 const MAX_BILL_BYTES = 3 * 1024 * 1024;
@@ -41,6 +44,8 @@ function validate(form, file, { needFile }) {
   return errors;
 }
 
+const DRAFT_KEY = "invoice-add";
+
 export default function InvoicePage() {
   const [invoices, setInvoices] = useState([]);
   const [facilitators, setFacilitators] = useState([]); // from the Tracking page
@@ -60,6 +65,8 @@ export default function InvoicePage() {
   const [confirm, setConfirm] = useState(null); // { type: "save" } | { type: "delete", invoice }
   const [working, setWorking] = useState(false);
   const fileInput = useRef(null);
+  const emptyJson = JSON.stringify(emptyForm());
+  useDraftSaver(DRAFT_KEY, form, showForm && !editing, emptyJson);
 
   const load = useCallback(async () => {
     try {
@@ -123,8 +130,10 @@ export default function InvoicePage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(emptyForm());
+    const draft = readDraft(DRAFT_KEY);
+    setForm(draft ? { ...emptyForm(), ...draft } : emptyForm());
     resetFile();
+    if (draft) toast.info("Your unsaved draft was restored (choose the bill file again)");
     setErrors({});
     setShowForm(true);
   };
@@ -175,6 +184,7 @@ export default function InvoicePage() {
       await apiUpload("/invoice", data);
       toast.success("Invoice added successfully");
     }
+    if (!editing) clearDraft(DRAFT_KEY);
     setShowForm(false);
   };
 
@@ -213,11 +223,12 @@ export default function InvoicePage() {
   return (
     <>
       {/* Add / edit an invoice */}
-      <Modal show={showForm} onHide={() => !working && setShowForm(false)}>
+      <Modal show={showForm} onHide={() => !working && setShowForm(false)} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>{editing ? "Update Invoice" : "Add Invoice"}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          {!editing && <DraftBar show={JSON.stringify(form) !== emptyJson} onClear={() => { setForm(emptyForm()); resetFile(); }} />}
           <Form noValidate onSubmit={(e) => e.preventDefault()}>
             <Field id="invDate" label="Date" type="date" name="date" value={form.date} onChange={handleChange} error={errors.date} />
             <Field id="invFacilitator" label="Facilitator Name" error={errors.facilitatorName}>

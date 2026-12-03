@@ -69,14 +69,29 @@ function normalizeComponents(components) {
   });
 }
 
-/** Edits of ALREADY issued components (matched by id): quantity and dates only. */
+/**
+ * Components sent when editing a person: lines WITH an id are edits of already issued components (quantity,
+ * dates, or a different component); lines WITHOUT an id are NEW components issued to the person now.
+ */
 function normalizeEditedComponents(components) {
   return components.map((c) => {
-    if (!isUuid(c?.id)) throw new ApiError(400, "Component id is required to edit a component");
-    const quantity = isBlank(c.quantity) ? null : Number(c.quantity);
+    const quantity = isBlank(c?.quantity) ? null : Number(c.quantity);
     if (quantity !== null && (!Number.isInteger(quantity) || quantity <= 0))
       throw new ApiError(400, "Quantity must be a whole number greater than 0");
-    if (!isBlank(c.productId) && !isUuid(c.productId)) throw new ApiError(400, "Choose a valid component");
+    if (!isBlank(c?.productId) && !isUuid(c.productId)) throw new ApiError(400, "Choose a valid component");
+    if (isBlank(c?.id)) {
+      // a new component line
+      if (isBlank(c?.productId) && isBlank(c?.productName)) throw new ApiError(400, "Choose the component to add");
+      if (quantity === null) throw new ApiError(400, "Enter a quantity for the component you are adding");
+      return {
+        product_id: isBlank(c.productId) ? null : c.productId,
+        product_name: isBlank(c.productName) ? null : c.productName,
+        quantity,
+        issue_at: isBlank(c.issueAt) ? null : c.issueAt,
+        return_date: isBlank(c.returnDate) ? null : c.returnDate,
+      };
+    }
+    if (!isUuid(c.id)) throw new ApiError(400, "Component id is not valid");
     return {
       component_id: c.id,
       product_id: isBlank(c.productId) ? null : c.productId,

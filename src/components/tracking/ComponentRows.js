@@ -51,7 +51,7 @@ export function validateComponents(components, products) {
  * Editable list of issued components used by the "Fill User Details" modal.
  * `products` are all inventory products; each row shows what is still available for it.
  */
-export default function ComponentRows({ components, products, onChange, onAdd, onRemove }) {
+export default function ComponentRows({ components, products, onChange, onAdd, onRemove, removeAll = false }) {
   const handleSelect = (index, product) => {
     onChange(index, {
       productId: product ? product.id : "",
@@ -119,7 +119,7 @@ export default function ComponentRows({ components, products, onChange, onAdd, o
           />
         </Col>
         <Col xs={6} md={3} className="form-button-col">
-          {index === 0 ? (
+          {index === 0 && !removeAll ? (
             <Button className="save" onClick={onAdd}>Add</Button>
           ) : (
             <Button variant="outline-danger" onClick={() => onRemove(index)}>Remove</Button>

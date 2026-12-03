@@ -14,6 +14,7 @@ import { formatDate, toDateInput } from "@/lib/format";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import ComponentSelect from "./ComponentSelect";
+import ComponentRows, { EMPTY_COMPONENT, validateComponents } from "./ComponentRows";
 import TypeFields from "./TypeFields";
 import { detailLines, typeLabel } from "./trackTypes";
 
@@ -58,6 +59,7 @@ export default function UserTable({ users = [], products = [], loading, onChange
       purpose: user.purpose,
       status: user.status,
       origStatus: user.status,
+      added: [], // new components being added to this person
       components: user.components.map((c) => ({
         id: c.id,
         productId: c.productId,
@@ -94,6 +96,23 @@ export default function UserTable({ users = [], products = [], loading, onChange
       low: false,
     }));
 
+  const addedChange = (index, patch) =>
+    setEditing((prev) => ({ ...prev, added: prev.added.map((c, i) => (i === index ? { ...c, ...patch } : c)) }));
+  const addedAdd = () => setEditing((prev) => ({ ...prev, added: [...prev.added, { ...EMPTY_COMPONENT }] }));
+  const addedRemove = (index) => setEditing((prev) => ({ ...prev, added: prev.added.filter((_, i) => i !== index) }));
+
+  // stock left for the NEW components: what the person's existing lines would take extra or give back is not counted here
+  const requestEditSave = () => {
+    if (editing.added.length > 0) {
+      const problem = validateComponents(editing.added, products);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+    }
+    setConfirm({ type: "edit" });
+  };
+
   const changeComponent = (index, product) =>
     setEditing((prev) => ({
       ...prev,
@@ -109,10 +128,14 @@ export default function UserTable({ users = [], products = [], loading, onChange
   const performSave = async () => {
     setSaving(true);
     try {
-      const { id, origStatus, trackType, components, ...rest } = editing;
+      const { id, origStatus, trackType, components, added, ...rest } = editing;
       const body = {
         ...rest,
-        components: components.map((c) => ({ id: c.id, productId: c.productId, quantity: c.quantity, issueAt: c.issueAt, returnDate: c.returnDate })),
+        components: [
+          ...components.map((c) => ({ id: c.id, productId: c.productId, quantity: c.quantity, issueAt: c.issueAt, returnDate: c.returnDate })),
+          // new components have no id: the server issues them to this person
+          ...added.map((c) => ({ productId: c.productId, productName: c.productName, quantity: c.quantity, issueAt: c.issueAt, returnDate: c.returnDate })),
+        ],
       };
       await api(`/user/${id}`, { method: "PUT", body });
       toast.success(`"${editing.name}" updated successfully`);
@@ -318,7 +341,7 @@ export default function UserTable({ users = [], products = [], loading, onChange
       </Table>
 
       {/* Return modal */}
-      <Modal show={!!returning} onHide={() => !working && setReturning(null)} size="lg">
+      <Modal show={!!returning} onHide={() => !working && setReturning(null)} size="lg" backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>Return Components{returning ? ` - ${returning.user.name}` : ""}</Modal.Title>
         </Modal.Header>
@@ -376,7 +399,7 @@ export default function UserTable({ users = [], products = [], loading, onChange
       </Modal>
 
       {/* Edit modal */}
-      <Modal show={!!editing} onHide={() => setEditing(null)}>
+      <Modal show={!!editing} onHide={() => setEditing(null)} backdrop="static" keyboard={false}>
         <Modal.Header closeButton>
           <Modal.Title>Update User Details</Modal.Title>
         </Modal.Header>
@@ -418,6 +441,15 @@ export default function UserTable({ users = [], products = [], loading, onChange
               </div>
             ))}
 
+            <div className="edit-added">
+              <div className="edit-added__title">Add more components</div>
+              <ComponentRows components={editing?.added ?? []} products={products} onChange={addedChange} onAdd={addedAdd} onRemove={addedRemove} removeAll />
+              <button type="button" className="link-add" onClick={addedAdd}>
+                {editing?.added?.length ? "+ Add another component" : "+ Add component"}
+              </button>
+              <Form.Text muted className="d-block mt-1">New components are issued to this person when you save: the stock goes down and they appear in the Audit Report as Utilised.</Form.Text>
+            </div>
+
             <Form.Group controlId="editStatus">
               <Form.Label>Status</Form.Label>
               <Form.Control as="select" name="status" value={editing?.status ?? ""} onChange={handleChange}>
@@ -434,7 +466,7 @@ export default function UserTable({ users = [], products = [], loading, onChange
         </Modal.Body>
         <Modal.Footer>
           <Button className="cancel" onClick={() => setEditing(null)}>Cancel</Button>
-          <Button className="save" onClick={() => setConfirm({ type: "edit" })} disabled={saving}>
+          <Button className="save" onClick={requestEditSave} disabled={saving}>
             {saving ? "Saving..." : "Save"}
           </Button>
         </Modal.Footer>
