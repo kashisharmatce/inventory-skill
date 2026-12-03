@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { CiSearch } from "react-icons/ci";
 import { BiSolidMessageSquareAdd } from "react-icons/bi";
 import { api, uploadProductFiles } from "@/lib/api";
-import { isLowStock } from "@/lib/stock";
+import { isLowStock, isOutOfStock } from "@/lib/stock";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import AttachmentPicker from "@/components/ui/AttachmentPicker";
@@ -86,7 +86,7 @@ export default function InventoryPage() {
   const filteredProducts = useMemo(
     () =>
       products.filter((product) => {
-        if (filter === "inStock") return !isLowStock(product);
+        if (filter === "inStock") return !isLowStock(product) && !isOutOfStock(product);
         if (filter === "lowStock") return isLowStock(product);
         const term = searchTerm.toLowerCase();
         return product.productName.toLowerCase().includes(term);

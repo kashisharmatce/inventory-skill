@@ -10,7 +10,7 @@ import { PiList } from "react-icons/pi";
 import { TiArrowUnsorted } from "react-icons/ti";
 import { api, uploadProductFiles } from "@/lib/api";
 import { formatDate, toDateInput } from "@/lib/format";
-import { isLowStock, stockStatus } from "@/lib/stock";
+import { isLowStock, isOutOfStock, stockStatus } from "@/lib/stock";
 import Field from "@/components/ui/Field";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import AttachmentPicker from "@/components/ui/AttachmentPicker";
@@ -185,7 +185,7 @@ export default function ProductTable({ products, loading, onChanged }) {
               <td>{formatDate(product.purchaseDate)}</td>
               <td>{product.quantity}</td>
               <td>{product.price}</td>
-              <td style={{ color: isLowStock(product) ? "red" : "green", fontWeight: "bold" }}>
+              <td style={{ color: isOutOfStock(product) || isLowStock(product) ? "red" : "green", fontWeight: "bold" }}>
                 {stockStatus(product)}
               </td>
               <td>
@@ -219,6 +219,10 @@ export default function ProductTable({ products, loading, onChanged }) {
               value={editing?.quantity ?? ""} onChange={handleChange} />
             {(() => {
               const diff = Number(editing?.quantity) - Number(editing?.origQuantity);
+              if (editing && Number(editing.origQuantity) === 0 && Number(editing.quantity) > 0 && diff > 0)
+                return <Form.Text className="d-block mb-2 text-success">Adding {diff} will be recorded as a purchase (Addition) in the Audit Report, and the item becomes In-Stock so it can be issued in Tracking.</Form.Text>;
+              if (editing && Number(editing.quantity) === 0)
+                return <Form.Text className="d-block mb-2 text-danger">Quantity is 0, so this item shows as Out-of-Stock and cannot be issued in Tracking. Enter the quantity you have.</Form.Text>;
               if (!editing || !Number.isFinite(diff) || diff === 0) return null;
               return (
                 <Form.Text className={`d-block mb-2 ${diff > 0 ? "text-success" : "text-danger"}`}>
