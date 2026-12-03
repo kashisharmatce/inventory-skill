@@ -67,6 +67,8 @@ const fmtDate = (iso) => {
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "");
 const n0 = (v) => Number(v).toLocaleString("en-IN");
 
+const DEFAULT_SORT = { key: "productName", dir: "asc" };
+
 export default function AuditPage() {
   // Report type: "recent" (Open / Recent = the running quarter, latest data) | "quarter" | "month" | "year" | "all"
   const [mode, setMode] = useState("recent");
@@ -80,7 +82,7 @@ export default function AuditPage() {
   const [loadError, setLoadError] = useState("");
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [sort, setSort] = useState({ key: null, dir: "asc" });
+  const [sort, setSort] = useState(DEFAULT_SORT); // A to Z by component name
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -147,7 +149,7 @@ export default function AuditPage() {
       list = [...list].sort((a, b) => {
         const x = a[sort.key];
         const y = b[sort.key];
-        return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * dir;
+        return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: "base", numeric: true })) * dir;
       });
     }
     return list;
@@ -184,7 +186,7 @@ export default function AuditPage() {
           ? `${MONTH_NAMES[report.month - 1]} ${report.year}`
           : `Q${report.quarter} ${report.year}`;
   const rangeLabel = report ? (report.from ? `${fmtDate(report.from)} - ${fmtDate(report.to)}` : `up to ${fmtDate(report.to)}`) : "";
-  const filtersActive = mode !== "recent" || searchTerm.trim() !== "" || sort.key !== null;
+  const filtersActive = mode !== "recent" || searchTerm.trim() !== "" || (sort.key !== DEFAULT_SORT.key || sort.dir !== DEFAULT_SORT.dir);
 
   const yearOptions = useMemo(() => {
     const years = [];
@@ -198,7 +200,7 @@ export default function AuditPage() {
     setQuarter(CURRENT_QUARTER);
     setMonth(CURRENT_MONTH);
     setSearchTerm("");
-    setSort({ key: null, dir: "asc" });
+    setSort(DEFAULT_SORT);
     setPageSize(10);
   };
 

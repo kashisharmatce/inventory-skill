@@ -85,12 +85,15 @@ export default function InventoryPage() {
 
   const filteredProducts = useMemo(
     () =>
-      products.filter((product) => {
+      products
+        .filter((product) => {
         if (filter === "inStock") return !isLowStock(product) && !isOutOfStock(product);
         if (filter === "lowStock") return isLowStock(product);
         const term = searchTerm.toLowerCase();
         return product.productName.toLowerCase().includes(term);
-      }),
+      })
+        // A to Z by name
+        .sort((a, b) => a.productName.localeCompare(b.productName, undefined, { sensitivity: "base", numeric: true })),
     [products, filter, searchTerm]
   );
 
